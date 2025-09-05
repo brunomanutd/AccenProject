@@ -1,0 +1,130 @@
+Sure! Below is a complete example of how to create a **POST API in Spring Boot** that:
+
+1. Accepts a **CSV file upload**.
+2. Performs some **computation or transformation** on the CSV.
+3. Returns the **result as a downloadable CSV file**.
+
+---
+
+## ✅ Use Case
+
+Let's say we:
+
+* Upload a CSV with numbers.
+* Add a new column "Double" that contains each number multiplied by 2.
+* Return the modified CSV as a file.
+
+---
+
+## 🧱 Project Setup
+
+Make sure you have Spring Boot with these dependencies:
+
+* `spring-boot-starter-web`
+* `commons-csv` (Apache Commons CSV for reading/writing CSV files)
+
+Add this to `pom.xml`:
+
+```xml
+<dependency>
+    <groupId>org.apache.commons</groupId>
+    <artifactId>commons-csv</artifactId>
+    <version>1.10.0</version>
+</dependency>
+```
+
+---
+
+## ✅ Controller Code
+
+```java
+import org.apache.commons.csv.*;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+
+@RestController
+@RequestMapping("/api/csv")
+public class CsvController {
+
+    @PostMapping("/process")
+    public ResponseEntity<byte[]> processCsv(@RequestParam("file") MultipartFile file) {
+        try {
+            // Read input CSV
+            Reader reader = new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8);
+            CSVParser parser = CSVFormat.DEFAULT
+                    .withFirstRecordAsHeader()
+                    .parse(reader);
+
+            // Prepare output CSV
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            CSVPrinter printer = new CSVPrinter(new OutputStreamWriter(out, StandardCharsets.UTF_8),
+                    CSVFormat.DEFAULT.withHeader("Value", "Double"));
+
+            // Process each record
+            for (CSVRecord record : parser) {
+                String valueStr = record.get("Value");
+                double value = Double.parseDouble(valueStr);
+                double doubled = value * 2;
+                printer.printRecord(value, doubled);
+            }
+
+            printer.flush();
+
+            // Return CSV as a response
+            byte[] outputBytes = out.toByteArray();
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+            headers.setContentDisposition(ContentDisposition.attachment().filename("processed.csv").build());
+
+            return new ResponseEntity<>(outputBytes, headers, HttpStatus.OK);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(("Error processing CSV: " + e.getMessage()).getBytes(StandardCharsets.UTF_8));
+        }
+    }
+}
+```
+
+---
+
+## 🧪 Sample Input CSV
+
+```
+Value
+10
+20
+30
+```
+
+## 🔁 Output CSV (Returned)
+
+```
+Value,Double
+10,20.0
+20,40.0
+30,60.0
+```
+
+---
+
+## ✅ Test the API
+
+You can test this with **Postman** or **cURL**:
+
+### Postman:
+
+* Method: `POST`
+* URL: `http://localhost:8080/api/csv/process`
+* Body: `form-data`
+
+  * Key: `file`, Type: File, Choose your CSV file
+
+---
+
+Would you like me to add support for other CSV formats (e.g., delimiter, headers optional), or show how to write tests for this endpoint?
